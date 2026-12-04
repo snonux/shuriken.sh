@@ -10,7 +10,7 @@
 # under a "g" prefix (gfind, gstat, gcp, gsort, via Homebrew/pkg -- see
 # README.md) to avoid clobbering the system tools. This mirrors the
 # $SED/$GREP/$DATE tool-selection variables in the sibling gemtexter project
-# (github.com/snonux/gemtexter). Every call site elsewhere in the codebase
+# (git.buetow.org/gemtexter). Every call site elsewhere in the codebase
 # that depends on the GNU-only behavior uses these variables instead of the
 # bare command name; call sites that only need POSIX-portable behavior are
 # left as plain "find"/"sort"/etc and are unaffected by any of this.

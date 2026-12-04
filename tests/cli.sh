@@ -873,7 +873,7 @@ test_generate_source_url_override_sets_footer_link() {
         'href="https://github.com/snonux/irregular.ninja"' "$page_html"
     test::assert_contains 'github.com/snonux/irregular.ninja</a>' "$page_html"
     # The default credit link must be gone once SOURCE_URL is overridden.
-    test::assert_not_contains 'github.com/snonux/shuriken.sh' "$page_html"
+    test::assert_not_contains 'git.buetow.org/shuriken.sh' "$page_html"
 
     test::teardown
 }
@@ -1858,7 +1858,7 @@ INCOMING_DIR=$TEST_TMPDIR/incoming
 DIST_DIR=$TEST_TMPDIR/dist
 TEMPLATE_DIR=$TEST_REPO_ROOT/share/templates/default
 FAVICON=''
-SOURCE_URL=https://github.com/snonux/shuriken.sh
+SOURCE_URL=https://git.buetow.org/shuriken.sh
 TITLE=A\\ simple\\ Shuriken
 HEIGHT=1200
 THUMBHEIGHT=300
@@ -1912,7 +1912,7 @@ INCOMING_DIR=$TEST_TMPDIR/incoming
 DIST_DIR=$TEST_TMPDIR/dist
 TEMPLATE_DIR=$TEST_REPO_ROOT/share/templates/default
 FAVICON=''
-SOURCE_URL=https://github.com/snonux/shuriken.sh
+SOURCE_URL=https://git.buetow.org/shuriken.sh
 TITLE=Minimal\\ defaults
 HEIGHT=''
 THUMBHEIGHT=30
@@ -2059,7 +2059,7 @@ INCOMING_DIR=$TEST_TMPDIR/custom-incoming
 DIST_DIR=$TEST_TMPDIR/custom-dist
 TEMPLATE_DIR=$TEST_REPO_ROOT/share/templates/default
 FAVICON=''
-SOURCE_URL=https://github.com/snonux/shuriken.sh
+SOURCE_URL=https://git.buetow.org/shuriken.sh
 TITLE=Selected\\ config
 HEIGHT=120
 THUMBHEIGHT=30
@@ -2108,7 +2108,7 @@ INCOMING_DIR=$TEST_TMPDIR/incoming
 DIST_DIR=$TEST_TMPDIR/dist
 TEMPLATE_DIR=$TEST_REPO_ROOT/share/templates/default
 FAVICON=''
-SOURCE_URL=https://github.com/snonux/shuriken.sh
+SOURCE_URL=https://git.buetow.org/shuriken.sh
 TITLE=Current\\ directory\\ config
 HEIGHT=120
 THUMBHEIGHT=30
@@ -2184,7 +2184,7 @@ INCOMING_DIR=$TEST_TMPDIR/cli-incoming
 DIST_DIR=$dist_dir
 TEMPLATE_DIR=$TEST_TMPDIR/cli-template
 FAVICON=''
-SOURCE_URL=https://github.com/snonux/shuriken.sh
+SOURCE_URL=https://git.buetow.org/shuriken.sh
 TITLE=CLI\\ title
 HEIGHT=456
 THUMBHEIGHT=45
@@ -3573,9 +3573,9 @@ test_integration_generates_album_outputs_and_cleans() {
         "$(<"$TEST_TMPDIR/dist/page-2.html")"
     test::assert_contains 'Next 2 pictures' "$page_html"
     test::assert_contains \
-        'href="https://github.com/snonux/shuriken.sh"' \
+        'href="https://git.buetow.org/shuriken.sh"' \
         "$page_html"
-    test::assert_contains 'github.com/snonux/shuriken.sh' "$page_html"
+    test::assert_contains 'git.buetow.org/shuriken.sh' "$page_html"
     test::assert_not_contains 'github.com/snonux/photoalbum' "$page_html"
     test::assert_contains 'No EXIF details available.' "$details_html"
     test::assert_contains '<div class="details-layout">' "$details_html"
