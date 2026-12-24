@@ -19,6 +19,18 @@ generation):
 
 When `SPLASH_PAGE=yes`, the `splash` template is also required.
 
+## Photo filenames
+
+Templates that show a photo receive its filename in two forms:
+
+* `render_photo_url_html` is percent-encoded. Use it in `src` and `href`, so
+  names containing `#`, `?` or `%` still point at the right file.
+* `render_photo_html` is the original filename. Use it for labels such as `alt`
+  and `id`.
+
+Templates copied from an older release still work, but should switch their image
+and link URLs to `render_photo_url_html`.
+
 ## Stats templates
 
 The stats site adds two more templates, `camera.tmpl` and `cameraview.tmpl`

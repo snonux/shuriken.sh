@@ -6203,6 +6203,26 @@ test_template_stdout_escape_helpers_match_nameref_helpers() {
     test::teardown
 }
 
+# The URL escaper leaves only RFC 3986 unreserved characters alone. Templates
+# rely on that: the result goes into HTML attributes and CSS strings unescaped,
+# so quotes, "&", "<" and "\" must come out encoded too. UTF-8 encodes per byte.
+test_url_path_segment_escape_encodes_reserved_bytes() {
+    local encoded
+    local text
+
+    # shellcheck source=src/lib/template.source.sh
+    source "$TEST_REPO_ROOT/src/lib/template.source.sh"
+
+    text='aZ09-._~ #?%/\&<>"'\''+ü.jpg'
+    url_path_segment_escape_to encoded "$text"
+    test "$encoded" = \
+        'aZ09-._~%20%23%3F%25%2F%5C%26%3C%3E%22%27%2B%C3%BC.jpg'
+    test "$(url_path_segment_escape "$text")" = "$encoded"
+
+    url_path_segment_escape_to encoded ''
+    test "$encoded" = ''
+}
+
 test_template_current_date_text_caches_and_matches_nameref() {
     local date_to
 
@@ -6235,7 +6255,6 @@ test_template_current_date_text_caches_and_matches_nameref() {
 
 test_generate_escapes_html_values() {
     local config_file
-    local css_photo
     local details_html
     local exif_value_html
     local fake_bin
@@ -6244,6 +6263,7 @@ test_generate_escapes_html_values() {
     local page_html
     local photo_html
     local photo_name
+    local photo_url
     local title
     local title_html
     local top_index_html
@@ -6253,8 +6273,9 @@ test_generate_escapes_html_values() {
     fake_bin="$TEST_TMPDIR/bin"
     config_file="$TEST_TMPDIR/shuriken.conf"
     photo_name="kid's_\"<tag>&.jpg"
+    # Labels carry the HTML-escaped filename, URLs the percent-encoded one.
     photo_html='kid&#39;s_&quot;&lt;tag&gt;&amp;.jpg'
-    css_photo='kid\000027s_\000022\00003ctag\00003e\000026.jpg'
+    photo_url='kid%27s_%22%3Ctag%3E%26.jpg'
     title="A & \"quoted\" <title> 'ok'"
     title_html='A &amp; &quot;quoted&quot; &lt;title&gt; &#39;ok&#39;'
     exif_value_html='O&#39;Neil &amp; &quot;&lt;camera&gt;&quot;'
@@ -6294,20 +6315,20 @@ test_generate_escapes_html_values() {
     test::assert_contains "<title>$title_html</title>" "$page_html"
     test::assert_contains "<title>$title_html</title>" "$top_index_html"
     test::assert_contains \
-        "background-image: url(\"./blurs/$css_photo\");" \
+        "background-image: url(\"./blurs/$photo_url\");" \
         "$page_html"
-    test::assert_contains "url(\"./blurs/$css_photo\")" "$top_index_html"
-    test::assert_contains "src=\"./photos/$photo_html\"" "$top_index_html"
+    test::assert_contains "url(\"./blurs/$photo_url\")" "$top_index_html"
+    test::assert_contains "src=\"./photos/$photo_url\"" "$top_index_html"
     test::assert_contains "id='$photo_html'" "$page_html"
-    test::assert_contains "src='./thumbs/$photo_html'" "$page_html"
+    test::assert_contains "src='./thumbs/$photo_url'" "$page_html"
     test::assert_contains '&amp;&quot;&#39;.tar' "$page_html"
     test::assert_contains "href=\"page-1.html#$photo_html\"" "$view_html"
     test::assert_contains 'href="1-1-details.html">Details</a>' "$view_html"
-    test::assert_contains "href='./photos/$photo_html'" "$view_html"
+    test::assert_contains "href='./photos/$photo_url'" "$view_html"
     test::assert_contains \
-        "href=\"$original_basepath_html/$photo_html\"" \
+        "href=\"$original_basepath_html/$photo_url\"" \
         "$view_html"
-    test::assert_contains "src='./photos/$photo_html'" "$details_html"
+    test::assert_contains "src='./photos/$photo_url'" "$details_html"
     test::assert_contains '<th>exif:Artist</th>' "$details_html"
     test::assert_contains "<td>$exif_value_html</td>" "$details_html"
     test::assert_contains "href=\"1-1.html\">Image view</a>" "$details_html"
@@ -6318,6 +6339,43 @@ test_generate_escapes_html_values() {
     test::assert_not_contains "$photo_name" "$view_html"
     test::assert_not_contains "O'Neil & \"<camera>\"" "$details_html"
 
+    test::teardown
+}
+
+# A photo name is one path segment of every URL that points at the photo (task
+# 0k5). Left raw, "#" and "?" cut the request short and a literal "%23" is
+# decoded into a different name, so the page asks for files that do not exist.
+test_generate_encodes_photo_names_in_urls() {
+    local config_file
+    local fake_bin
+    local incoming_dir
+
+    test::setup
+    fake_bin="$TEST_TMPDIR/bin"
+    config_file="$TEST_TMPDIR/shuriken.conf"
+    incoming_dir="$TEST_TMPDIR/incoming"
+
+    test::install_fake_imagemagick "$fake_bin"
+    PATH="$fake_bin:$PATH" test::generate_fixture_images "$incoming_dir"
+    mv "$incoming_dir/01-landscape.jpg" "$incoming_dir/hike#2.jpg"
+    mv "$incoming_dir/02-portrait.jpg" "$incoming_dir/what?.jpg"
+    mv "$incoming_dir/03-square.jpg" "$incoming_dir/100%23.jpg"
+    mv "$incoming_dir/05-extra.jpg" "$incoming_dir/Zürich.jpg"
+    test::write_album_config \
+        "$config_file" "$incoming_dir" "$TEST_TMPDIR/dist" 'URL album' 40
+    printf 'ORIGINAL_BASEPATH=../incoming\n' >> "$config_file"
+
+    # --stats also renders the mini albums, whose view pages build their own
+    # image and direct links. A lone camera make keeps that to one mini album.
+    (
+        cd "$TEST_TMPDIR"
+        PATH="$fake_bin:$PATH" \
+            TEST_IMAGEMAGICK_IDENTIFY_OUTPUT='  exif:Make: Canon' \
+            "$TEST_SHURIKEN" --generate --stats --random-seed url-seed
+    )
+
+    test::assert_file_exists "$TEST_TMPDIR/dist/stats/camera-canon/1.html"
+    test::assert_photo_urls_resolve "$TEST_TMPDIR"
     test::teardown
 }
 
@@ -6564,7 +6622,7 @@ test_generate_handles_space_and_underscore_names_distinctly() {
     test::assert_file_exists "$TEST_TMPDIR/dist/photos/a_b.jpg"
     test::assert_file_exists "$TEST_TMPDIR/dist/thumbs/a b.jpg"
     test::assert_file_exists "$TEST_TMPDIR/dist/thumbs/a_b.jpg"
-    test::assert_contains "src='./thumbs/a b.jpg'" "$page_html"
+    test::assert_contains "src='./thumbs/a%20b.jpg'" "$page_html"
     test::assert_contains "src='./thumbs/a_b.jpg'" "$page_html"
 
     test::teardown
@@ -8031,6 +8089,9 @@ main() {
         'template stdout escapers match nameref helpers' \
         test_template_stdout_escape_helpers_match_nameref_helpers
     test::run_case \
+        'URL path segment escaper encodes reserved bytes (0k5)' \
+        test_url_path_segment_escape_encodes_reserved_bytes
+    test::run_case \
         'current_date_text caches and matches nameref form' \
         test_template_current_date_text_caches_and_matches_nameref
     test::run_case \
@@ -8045,6 +8106,9 @@ main() {
     test::run_case \
         '--generate escapes generated HTML values' \
         test_generate_escapes_html_values
+    test::run_case \
+        '--generate encodes photo names in URLs (0k5)' \
+        test_generate_encodes_photo_names_in_urls
     test::run_case \
         '--generate renders image EXIF details' \
         test_generate_renders_exif_details

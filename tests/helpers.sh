@@ -860,3 +860,47 @@ assert status["total_size_bytes"] == sum(p.stat().st_size for p in images), \
     f"{sum(p.stat().st_size for p in images)}"
 PY
 }
+
+# Assert that every same-site URL in the pages below root_dir/dist requests an
+# existing file. URLs are resolved the way a browser does it (a raw "#" or "?"
+# ends the path), so a photo name that is not encoded as a path segment shows up
+# as a request for a missing file. Every photo in root_dir/incoming must be
+# reached through each kind of photo URL, and the id/alt labels must still carry
+# the original filenames.
+test::assert_photo_urls_resolve() {
+    local -r root_dir="$1"; shift
+
+    python3 - "$root_dir" <<'PY'
+import collections
+import html
+import pathlib
+import re
+import sys
+from urllib.parse import unquote, urljoin, urlsplit
+
+root = pathlib.Path(sys.argv[1])
+names = {photo.name for photo in (root / "incoming").iterdir()}
+found = collections.defaultdict(set)
+missing = []
+
+for page in sorted(root.glob("dist/**/*.html")):
+    page_path = page.relative_to(root).as_posix()
+    text = page.read_text(encoding="utf-8")
+    for label in re.findall(r"(?:id|alt)='(.*?)'", text):
+        found["label"].add(html.unescape(label))
+    for kind, _, raw in re.findall(r"""(src=|href=|url\()(['"])(.*?)\2""", text):
+        link = urljoin(f"https://album.test/{page_path}", html.unescape(raw))
+        url = urlsplit(link)
+        if url.netloc != "album.test":
+            continue
+        target = root / unquote(url.path).lstrip("/")
+        found[kind + target.parent.name].add(target.name)
+        if not target.is_file():
+            missing.append(f"{page_path}: {raw} -> {target.relative_to(root)}")
+
+assert not missing, "URLs requesting missing files:\n" + "\n".join(missing)
+for kind in ("label", "src=photos", "href=photos", "src=thumbs",
+             "url(blurs", "href=incoming"):
+    assert found[kind] == names, f"{kind}: {sorted(found[kind])}"
+PY
+}

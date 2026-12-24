@@ -154,6 +154,7 @@ _stats_build_filterview_body() {
     local -ri prev="$1"; shift
     local -ri next="$1"; shift
     local photo_html
+    local photo_url
     local animation_class
     local tooltip
     local tooltip_attr=''
@@ -161,6 +162,7 @@ _stats_build_filterview_body() {
     local details_link=''
 
     photo_html=$(html_escape "$photo")
+    url_path_segment_escape_to photo_url "$photo"
     animation_class=$(random_animation_css_class fast "$photo")
     tooltip=$(photo_exif_tooltip_text "$photo" "$INCOMING_DIR/$photo")
     if [ -n "$tooltip" ]; then
@@ -176,18 +178,21 @@ _stats_build_filterview_body() {
             ' <a href="%s/%s-details.html">Details</a> <span class="nav-sep">|</span>' \
             "$backhref_html" "$view_page")
     fi
-    _stats_print_filterview_body "$backhref_html" "$photo_html" \
+    _stats_print_filterview_body "$backhref_html" "$photo_html" "$photo_url" \
         "$animation_class" "$tooltip_attr" "$details_link" "$prev" "$next"
 }
 
 # Emit the filter view page markup. Split out so _stats_build_filterview_body
 # stays focused on assembling the pieces.
+# The photo name arrives in two forms: photo_html labels the image, photo_url is
+# the percent-encoded path segment for the image src and the direct link.
 # The prev/next/gallery links are same-directory (this view page lives in the
 # filter's own stats/<pagebase>/ dir); the image, details, and direct links go
 # back to the album root via backhref.
 _stats_print_filterview_body() {
     local -r backhref_html="$1"; shift
     local -r photo_html="$1"; shift
+    local -r photo_url="$1"; shift
     local -r animation_class="$1"; shift
     local -r tooltip_attr="$1"; shift
     local -r details_link="$1"; shift
@@ -197,12 +202,12 @@ _stats_print_filterview_body() {
     cat <<END
 <div class='view'>
     <a href="$next.html">
-        <img class='view $animation_class' alt='$photo_html' src='$backhref_html/$STATS_PHOTOS_DIR/$photo_html'$tooltip_attr />
+        <img class='view $animation_class' alt='$photo_html' src='$backhref_html/$STATS_PHOTOS_DIR/$photo_url'$tooltip_attr />
     </a>
     <div class="navigator">
         <a href="$prev.html" class="arrow">&lArr;</a>
         <a href="index.html">Gallery</a> <span class="nav-sep">|</span>$details_link
-        <a href="$backhref_html/$STATS_PHOTOS_DIR/$photo_html">Direct link</a>
+        <a href="$backhref_html/$STATS_PHOTOS_DIR/$photo_url">Direct link</a>
         <a href="$next.html" class="arrow">&rArr;</a>
     </div>
 </div>

@@ -14,9 +14,10 @@
 #     within the same module).
 #   - Helpers that are part of the public escape API -- called from other
 #     modules -- carry NO leading "_". html_escape / css_string_escape /
-#     json_string / json_bool are all called from sibling lib modules, so they
-#     are public and unprefixed. (They used to be "_"-prefixed, which wrongly
-#     signalled "private" for what is effectively a public API.)
+#     url_path_segment_escape / json_string / json_bool are all called from
+#     sibling lib modules, so they are public and unprefixed. (They used to be
+#     "_"-prefixed, which wrongly signalled "private" for what is effectively a
+#     public API.)
 #
 # Only the escaping/encoding logic is authoritative; the printf wrappers add no
 # behavior of their own beyond appending a trailing newline for stdout use.
@@ -63,6 +64,50 @@ css_string_escape() {
     local escaped_text
 
     css_string_escape_to escaped_text "$text"
+    printf '%s\n' "$escaped_text"
+}
+
+# Percent-encode text as ONE path segment of a URL. A photo filename may contain
+# "#", "?" or "%"; left raw, a browser reads those as the start of a fragment, a
+# query or an escape and requests a different file. Everything except the RFC
+# 3986 unreserved characters is encoded, so the result holds nothing that is
+# special in an HTML attribute or a CSS string and needs no further escaping.
+# LC_ALL=C makes the loop walk bytes, which is how URLs encode UTF-8 names.
+url_path_segment_escape_to() {
+    local -n output_ref="$1"; shift
+    local -r text="$1"; shift
+    local char
+    local escaped=''
+    local escaped_char
+    local -i code
+    local -i i
+    local LC_ALL=C
+
+    for (( i = 0; i < ${#text}; i++ )); do
+        char="${text:i:1}"
+        case "$char" in
+            [a-zA-Z0-9._~-])
+                escaped+="$char"
+                ;;
+            *)
+                # Keep only the low byte: in the C locale musl (Alpine, the
+                # Docker image) reports bytes above 0x7f as 0xdf80-0xdfff.
+                printf -v code '%d' "'$char"
+                printf -v escaped_char '%%%02X' "$(( code & 0xff ))"
+                escaped+="$escaped_char"
+                ;;
+        esac
+    done
+
+    output_ref="$escaped"
+}
+
+# Thin printf wrapper around url_path_segment_escape_to for $(...) callers.
+url_path_segment_escape() {
+    local -r text="$1"; shift
+    local escaped_text
+
+    url_path_segment_escape_to escaped_text "$text"
     printf '%s\n' "$escaped_text"
 }
 
@@ -234,7 +279,7 @@ declare -ra TEMPLATE_RENDER_FIELD_SPECS=(
     'render_animation_class_html|context_html|animation_class|animation_class|preview details view'
     'render_backhref_css|context_css|backhref|backhref|header splash'
     'render_backhref_html|context_html|backhref|backhref|footer header preview splash details view stats camera'
-    'render_background_image_css|context_css|background_image|background_image|header splash'
+    'render_background_image_css|context_url|background_image|background_image|header splash'
     'render_blurs_dir_css|context_css|blurs_dir|blurs_dir|header splash'
     'render_camera_name_html|context_html|camera_name|camera_name|camera'
     'render_cameraview_body_html|context_raw|cameraview_body|cameraview_body|cameraview'
@@ -252,6 +297,7 @@ declare -ra TEMPLATE_RENDER_FIELD_SPECS=(
     'render_original_basepath_html|config_html|ORIGINAL_BASEPATH||view'
     'render_page_num_html|context_html|page_num|page_num|preview details view'
     'render_photo_html|context_html|photo|photo|preview splash details view'
+    'render_photo_url_html|context_url|photo|photo|preview splash details view'
     'render_photos_dir_html|context_html|photos_dir|photos_dir|splash details view'
     'render_prev_html|context_html|prev|prev|prev'
     'render_preview_num_html|context_html|preview_num|preview_num|preview details view'
@@ -640,6 +686,21 @@ prepare_template_render_var__context_raw() {
     local -r source_name="$1"; shift
 
     template_context_value_to out_ref "$context_name" "$source_name"
+}
+
+# context_url renders a filename that is the last path segment of a URL. The
+# same value fits HTML attributes (src/href) and CSS url("...") strings, because
+# percent-encoding leaves no character that is special in either; the _html /
+# _css suffix of the render var only names where the template uses it.
+# shellcheck disable=SC2317  # called dynamically by prepare_template_render_vars
+prepare_template_render_var__context_url() {
+    local -n out_ref="$1"; shift
+    local -r context_name="$1"; shift
+    local -r source_name="$1"; shift
+    local context_value
+
+    template_context_value_to context_value "$context_name" "$source_name"
+    url_path_segment_escape_to out_ref "$context_value"
 }
 
 # shellcheck disable=SC2317  # called dynamically by prepare_template_render_vars

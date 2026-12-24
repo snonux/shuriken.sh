@@ -1,3 +1,7 @@
+# The photo name comes in two forms: render_photo_url_html is percent-encoded for
+# URLs, render_photo_html is the plain filename for labels. This page labels the
+# photo with the album title, but render_photo_html stays available because
+# customized copies of this template may still use it.
 cat <<END
 <!DOCTYPE html>
 <html lang="en">
@@ -71,7 +75,7 @@ cat <<END
     <main class="splash">
         <h1>${render_title_html}</h1>
         <a href="${render_enter_page_html}.html">
-            <img class="splash-photo" alt="${render_title_html}" src="${render_backhref_html}/${render_photos_dir_html}/${render_photo_html}">
+            <img class="splash-photo" alt="${render_title_html}" src="${render_backhref_html}/${render_photos_dir_html}/${render_photo_url_html}">
         </a>
         <p class="enter">
             <a href="${render_enter_page_html}.html">Enter album</a>

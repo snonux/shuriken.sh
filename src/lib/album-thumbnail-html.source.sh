@@ -168,7 +168,9 @@ append_preview_grid() {
 }
 
 # Render the HTML for a single preview thumbnail (HTML-escaping every value the
-# way preview.tmpl's context_html fields did). Returned without a trailing
+# way preview.tmpl's context_html fields did). The image src is the exception: it
+# takes the percent-encoded filename, so a "#", "?" or "%" stays part of the path,
+# while id and alt keep the original filename. Returned without a trailing
 # newline so callers control separators. The view-page link is
 # "${href_prefix}${preview_num}.html", so the main album passes "<page_num>-" and
 # the stats mini-albums (whose view pages are bare "<index>.html") pass "" -- the
@@ -188,12 +190,14 @@ build_preview_thumbnail() {
     local -r img_class="${1:-thumb}"
     local -r anchor_class="${2:-}"
     local photo_html
+    local photo_url
     local anim_html
     local backhref_html
     local thumbs_dir_html
     local anchor_class_html
 
     photo_html=$(html_escape "$photo_file")
+    url_path_segment_escape_to photo_url "$photo_file"
     anim_html=$(html_escape "$animation_class")
     backhref_html=$(html_escape "$backhref")
     thumbs_dir_html=$(html_escape "$thumbs_dir")
@@ -208,5 +212,5 @@ build_preview_thumbnail() {
     fi
     printf "  <img class='%s %s' alt='%s' src='%s/%s/%s'>\n</a>" \
         "$img_class" "$anim_html" "$photo_html" "$backhref_html" \
-        "$thumbs_dir_html" "$photo_html"
+        "$thumbs_dir_html" "$photo_url"
 }
